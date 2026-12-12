@@ -7,7 +7,7 @@
 //  Copyright (C) 2026  synchrium
 //
 
-import Foundation
+import AppKit
 import Observation
 import ServiceManagement
 
@@ -76,23 +76,36 @@ struct ExternalDisplay: Hashable, Identifiable {
 }
 
 /// 見た目の大きさ（ポイント）。実際の描画はこの 2 倍のピクセルで行い、モニターに縮めて映す。
+/// isMac なら Mitame は使わず、内蔵ディスプレイを macOS 自身のモードにする（v0.4）
 struct LookSize: Hashable, Identifiable {
     let width: UInt32
     let height: UInt32
     var isNative = false
-    var id: String { "\(width)x\(height)" }
+    var isMac = false
+    /// macOS のデフォルト（isMac のときだけ）
+    var isDefault = false
+    var id: String { (isMac ? "mac:" : "") + "\(width)x\(height)" }
     var label: String { "\(width) × \(height)" }
 
-    init(width: UInt32, height: UInt32, isNative: Bool = false) {
+    init(width: UInt32, height: UInt32, isNative: Bool = false, isMac: Bool = false, isDefault: Bool = false) {
         self.width = width
         self.height = height
         self.isNative = isNative
+        self.isMac = isMac
+        self.isDefault = isDefault
     }
 
     init?(id: String) {
-        let parts = id.split(separator: "x").compactMap { UInt32($0) }
+        let isMac = id.hasPrefix("mac:")
+        let parts = id.dropFirst(isMac ? 4 : 0).split(separator: "x").compactMap { UInt32($0) }
         guard parts.count == 2 else { return nil }
-        self.init(width: parts[0], height: parts[1])
+        self.init(width: parts[0], height: parts[1], isMac: isMac)
+    }
+
+    /// 内蔵ディスプレイの macOS の大きさ（MitameListBuiltinModes の 1 つ）
+    init?(macMode info: [String: NSNumber]) {
+        guard let w = info["width"]?.uint32Value, let h = info["height"]?.uint32Value else { return nil }
+        self.init(width: w, height: h, isMac: true, isDefault: info["default"]?.boolValue ?? false)
     }
 
     // isNative は見分けに使わない
@@ -119,12 +132,34 @@ final class MirrorController {
     private var switchPending = false
     private(set) var size: LookSize?
     private(set) var launchAtLogin = false
+    /// いま選べる大きさ。内蔵ディスプレイなら macOS の大きさ（Mitame の大きさより小さいもの）が先に並ぶ
+    private(set) var sizes: [LookSize] = []
+    /// オンで、内蔵ディスプレイを macOS の大きさにしている（仮想ディスプレイは使っていない）
+    private(set) var isMacSize = false
+    private var macSizes: [LookSize] = []
+
+    /// 出ている新しい版（メニューのいちばん上に出す）
+    private(set) var update: UpdateInfo?
+    /// 新しい版を確かめる（1 日 1 回）
+    var checkUpdates: Bool = UserDefaults.standard.object(forKey: "checkUpdates") as? Bool ?? true {
+        didSet { defaults.set(checkUpdates, forKey: "checkUpdates") }
+    }
+    private var updateTimer: Timer?
 
     private let defaults = UserDefaults.standard
 
     private init() {
         MitameSetChangeHandler { [weak self] in
             self?.refresh()
+            self?.switchIfNeeded()
+        }
+        // システム設定で大きさを変えたときも、メニューの印を合わせる
+        NotificationCenter.default.addObserver(
+            forName: NSApplication.didChangeScreenParametersNotification,
+            object: nil, queue: .main
+        ) { [weak self] _ in
+            self?.refresh()
+            // macOS の大きさのときはエンジンが止まっているので、つながった・外れたはここで見る
             self?.switchIfNeeded()
         }
         refresh()
@@ -150,6 +185,7 @@ final class MirrorController {
             return String(localized: "\(name)：もとから HiDPI です")
         }
         if !isOn { return String(localized: "\(name)：オフ") }
+        if isMacSize, let size { return String(localized: "\(name)：\(size.label)（macOS）") }
         guard isMirroring, let size else { return String(localized: "\(name)：準備中…") }
         return String(localized: "\(name)：\(size.label)")
     }
@@ -183,7 +219,7 @@ final class MirrorController {
 
     func setOn(_ on: Bool) {
         defaults.set(on, forKey: "enabled")
-        if on { start() } else { MitameStop(); engineTarget = nil }
+        if on { start() } else { MitameStop(); engineTarget = nil; isMacSize = false }
         refresh()
     }
 
@@ -191,7 +227,12 @@ final class MirrorController {
         guard let display else { return }
         defaults.set(newSize.id, forKey: "size.\(display.id)")
         size = newSize
-        if isOn { start() }
+        // macOS の大きさは、オフのときに選んでもオンにして切り替える
+        if newSize.isMac && !isOn {
+            setOn(true)
+        } else if isOn {
+            start()
+        }
     }
 
     func selectDisplay(_ newDisplay: ExternalDisplay) {
@@ -200,6 +241,72 @@ final class MirrorController {
         if isOn {
             if newDisplay.isAlreadyHiDPI { setOn(false) } else { start() }
         }
+    }
+
+    /// 内蔵ディスプレイを macOS の大きさにする。ミラーを外した直後は効かないことがあるので何度か試す
+    private func applyMacSize(_ newSize: LookSize, tries: Int, delay: Double) {
+        DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in
+            guard let self else { return }
+            if MitameSetBuiltinMode(newSize.width, newSize.height) || tries <= 1 {
+                refresh()
+                return
+            }
+            applyMacSize(newSize, tries: tries - 1, delay: 0.7)
+        }
+    }
+
+    // MARK: - 新しい版のお知らせ（Soroe・Hayami と同じ部品 UpdateCheck）
+
+    /// 起動したときと、そのあと 1 時間おきに見て、前に確かめてから 1 日たっていれば GitHub に聞く
+    /// （メニューバーのアプリは起動したままなので）
+    func startUpdateChecks() {
+        Task { await checkForUpdate() }
+        updateTimer = Timer.scheduledTimer(withTimeInterval: 3600, repeats: true) { [weak self] _ in
+            Task { await self?.checkForUpdate() }
+        }
+    }
+
+    /// force は「新しい版を確かめる…」（1 日たっていなくても・知らせないにした版でも聞き、結果を知らせる）
+    @MainActor
+    func checkForUpdate(force: Bool = false) async {
+        if let test = ProcessInfo.processInfo.environment["MITAME_UPDATE_TEST"], !test.isEmpty { // 見た目を確かめるとき
+            update = UpdateInfo(version: test, url: URL(string: "https://github.com/synchrium/Mitame/releases")!)
+            return
+        }
+        guard force || (checkUpdates && UpdateCheck.isDue(lastChecked: defaults.object(forKey: "updateCheckedAt") as? Date))
+        else { return }
+        let current = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0"
+        let found = await UpdateCheck.fetch(owner: "synchrium", repo: "Mitame", appName: "Mitame", current: current)
+        defaults.set(Date(), forKey: "updateCheckedAt")
+        if let found, force || found.version != defaults.string(forKey: "skippedVersion") {
+            update = found
+            if force { showUpdateFound(found) }
+        } else if force {
+            NSApp.activate()
+            let alert = NSAlert()
+            alert.messageText = String(localized: "いまの版がいちばん新しい版です（または GitHub につながりませんでした）")
+            alert.runModal()
+        }
+    }
+
+    private func showUpdateFound(_ info: UpdateInfo) {
+        NSApp.activate()
+        let alert = NSAlert()
+        alert.messageText = String(localized: "新しい版 Mitame \(info.version) が出ています")
+        alert.addButton(withTitle: String(localized: "見る"))
+        alert.addButton(withTitle: String(localized: "あとで"))
+        if alert.runModal() == .alertFirstButtonReturn { openUpdate() }
+    }
+
+    /// Release のページを開く
+    func openUpdate() {
+        if let url = update?.url { NSWorkspace.shared.open(url) }
+    }
+
+    /// 「この版は知らせない」
+    func skipUpdate() {
+        if let v = update?.version { defaults.set(v, forKey: "skippedVersion") }
+        update = nil
     }
 
     func rebuild() {
@@ -249,6 +356,16 @@ final class MirrorController {
             // （オンのまま代わりに使っているときは、選んだ画面のほうを覚えたままにする）
             if !isStandIn { defaults.set(display.id, forKey: "display") }
             engineTarget = display.id
+            if size.isMac {
+                // 仮想ディスプレイは使わない。先に isMacSize を立てて、止めてもオンのままに見せる
+                let wasMirroring = MitameIsMirroring()
+                isMacSize = true
+                MitameStop()
+                applyMacSize(size, tries: 4, delay: wasMirroring ? 0.7 : 0)
+                refresh()
+                return
+            }
+            isMacSize = false
             _ = begin(size.width, size.height, display.isBuiltin,
                       display.vendor, display.model, display.serial)
             return
@@ -260,6 +377,15 @@ final class MirrorController {
             NSLog("no external display")
             return
         }
+        // 内蔵を macOS の大きさにしていてふたを閉じているときは、開いたら macOS がその大きさに戻す
+        if savedSize.isMac {
+            engineTarget = saved
+            isMacSize = true
+            MitameStop()
+            refresh()
+            return
+        }
+        isMacSize = false
         // 内蔵を選んでいてふたを閉じているときは、開くのを待つ
         if saved == ExternalDisplay.builtinID {
             engineTarget = saved
@@ -273,7 +399,7 @@ final class MirrorController {
     }
 
     private func refresh() {
-        isOn = MitameIsRunning()
+        isOn = MitameIsRunning() || (isMacSize && defaults.bool(forKey: "enabled"))
         isMirroring = MitameIsMirroring()
         launchAtLogin = SMAppService.mainApp.status == .enabled
 
@@ -285,6 +411,10 @@ final class MirrorController {
                 defaults.set(name, forKey: "name.\(d.id)")
             }
         }
+
+        // 内蔵の macOS の大きさ（Mitame の内蔵の一番小さい大きさより下だけ）
+        let below = displays.first { $0.isBuiltin }?.lookSizes.first?.width ?? 0
+        macSizes = MitameListBuiltinModes(below).compactMap { LookSize(macMode: $0) }
 
         // 選んでいた画面があればそれ。
         // なければ、オンのときはほかの画面を代わりに HiDPI にし（外部モニターが先。無ければその画面が戻るのを待つ）、
@@ -303,10 +433,11 @@ final class MirrorController {
         }
         if let display {
             if saved == nil { defaults.set(display.id, forKey: "display") }
-            let sizes = display.lookSizes
+            sizes = (display.isBuiltin ? macSizes : []) + display.lookSizes
             let savedSize = defaults.string(forKey: "size.\(display.id)").flatMap { LookSize(id: $0) }
             size = sizes.first { $0 == savedSize } ?? display.defaultLookSize
         } else {
+            sizes = []
             size = nil
         }
     }

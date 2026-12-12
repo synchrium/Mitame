@@ -9,7 +9,7 @@ because macOS only uses its sharp HiDPI (Retina) rendering on high-resolution sc
 Mitame is a small, free menu bar app that turns on HiDPI for your external monitor with one click.
 It can also give your MacBook's built-in display more room than the macOS settings allow (up to 1920 × 1200 on a 13-inch MacBook Air), while keeping text sharp.
 
-<p align="center"><img src="docs/images/menu-en.png" width="520" alt="The Mitame menu in the menu bar, with the built-in display in HiDPI and the Looks Like sizes from 1800 × 1125 to 2560 × 1600, with 1920 × 1200 selected"></p>
+<p align="center"><img src="docs/images/menu-en.png" width="520" alt="The Mitame menu in the menu bar, with the built-in display in HiDPI and Looks Like listing the macOS sizes from 1024 × 640 to 1680 × 1050 and the Mitame sizes from 1800 × 1125 to 2560 × 1600, with 1920 × 1200 selected"></p>
 
 *Mitame* (見た目) is Japanese for "how things look". It is a sister app of [Nakami](https://github.com/synchrium/Nakami) ("contents").
 
@@ -22,6 +22,7 @@ It can also give your MacBook's built-in display more room than the macOS settin
 - **One click** — choose **HiDPI** in the menu bar, and your monitor switches in a few seconds
 - **More room** — even on a Full HD monitor, you can choose to look like 2560 × 1440 (the same room as QHD, about 1.8×)
 - **More room on your MacBook, too** <sup>v0.2</sup> — use the built-in display with more space than macOS's **More Space** setting (five sizes from 1800 × 1125 to 2560 × 1600 on a 13-inch MacBook Air)
+- **macOS sizes in the same list** <sup>v0.4</sup> — for the built-in display, pick either a macOS size (Default and so on) or a larger Mitame size from one list
 - **Choose how big things look** — for external monitors, seven sizes based on the monitor's own resolution and shape (16:9, 16:10, 21:9, …)
 - **Keeps your main display** <sup>v0.2</sup> — if you use the built-in display as the main display and the monitor as an extended one, Mitame keeps that arrangement
 - **Stands in when your display is away** <sup>v0.3</sup> — if you chose the built-in display and close the lid, the external monitor becomes HiDPI instead; if you chose the monitor and unplug it, the built-in display does. When your chosen display comes back, Mitame switches back to it
@@ -31,7 +32,8 @@ It can also give your MacBook's built-in display more room than the macOS settin
 - **Choose which display to make HiDPI** — with two or more monitors, or the built-in display (one display at a time)
 - **Quit to undo** — when you quit Mitame, your monitor goes back to how it was
 - **English and Japanese**
-- **Works offline** — Mitame does not connect to the internet and does not collect any data
+- **Tells you about new versions** <sup>v0.4</sup> — a notice appears at the top of the menu (you download and replace the app yourself)
+- **Collects no data** — Mitame connects to the internet only to ask GitHub whether there is a new version (once a day; you can turn this off in the menu). No personal information is sent
 
 <p align="center"><img src="docs/images/compare-external-en.png" width="560" alt="How much room a Full HD monitor gets: 1920 × 1080 as is, and 2560 × 1440 with Mitame, about 1.8 times more"></p>
 <p align="center"><img src="docs/images/compare-builtin-en.png" width="560" alt="How much room a 13-inch MacBook Air gets: Default 1440 × 900, More Space (the macOS maximum) 1680 × 1050, and 1920 × 1200 with Mitame"></p>
@@ -112,10 +114,12 @@ Click the monitor icon in the menu bar.
 | Menu | What it does |
 | --- | --- |
 | **HiDPI** | Turns HiDPI on or off for your monitor |
-| **Looks Like** | How big things look. Bigger numbers fit more on the screen (smaller text). For an external monitor, "Same as Monitor" keeps the size you have now, only sharper. For the built-in display, "Same as Panel Pixels" gives the most room |
+| **Looks Like** | How big things look. Bigger numbers fit more on the screen (smaller text). For an external monitor, "Same as Monitor" keeps the size you have now, only sharper. For the built-in display, the laptop icon marks macOS sizes and the expanding-rectangle icon marks Mitame sizes; "Same as Panel Pixels" gives the most room |
 | **Monitor** | Shown when an external monitor is connected. Chooses which display (including the built-in one) to make HiDPI. Mitame remembers the size for each display |
-| **Rebuild** | Creates the virtual display again. Try this if the screen ever looks wrong |
+| **Reapply HiDPI** | Creates the virtual display again. Try this if the screen ever looks wrong |
 | **Open at Login** | Starts Mitame when you log in. If HiDPI was on, it turns on again |
+| **Check for Updates…** | Checks for a new version now |
+| **Check for Updates Automatically** | Checks once a day (on by default) |
 
 Mitame remembers your choices. If you unplug the monitor while HiDPI is on, Mitame waits and turns it back on when you plug it in.
 While your chosen display is away (the monitor is unplugged or the lid is closed), Mitame makes another display HiDPI instead (an external monitor first). The top of the menu says "instead of …". When your chosen display comes back, Mitame switches back to it.

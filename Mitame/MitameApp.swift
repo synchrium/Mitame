@@ -26,6 +26,7 @@ struct MitameApp: App {
 final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         MirrorController.shared.restoreOnLaunch()
+        MirrorController.shared.startUpdateChecks()
     }
 
     func applicationWillTerminate(_ notification: Notification) {
@@ -33,3 +34,4 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         MitameStop()
     }
 }
+

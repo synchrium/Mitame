@@ -144,16 +144,6 @@
         }
       }
     },
-    "作り直す": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Rebuild"
-          }
-        }
-      }
-    },
     "内蔵ディスプレイ": {
       "localizations": {
         "en": {
@@ -210,6 +200,106 @@
           "stringUnit": {
             "state": "translated",
             "value": "Looks Like"
+          }
+        }
+      }
+    },
+    "%@（デフォルト）": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ (Default)"
+          }
+        }
+      }
+    },
+    "%@：%@（macOS）": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@: %2$@ (macOS)"
+          }
+        }
+      }
+    },
+    "新しい版を確かめる…": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Check for Updates…"
+          }
+        }
+      }
+    },
+    "新しい版を自動で確かめる（1 日 1 回）": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Check for Updates Automatically (once a day)"
+          }
+        }
+      }
+    },
+    "新しい版 Mitame %@ が出ています": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mitame %@ is available"
+          }
+        }
+      }
+    },
+    "見る": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "View"
+          }
+        }
+      }
+    },
+    "あとで": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Later"
+          }
+        }
+      }
+    },
+    "この版は知らせない": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Skip This Version"
+          }
+        }
+      }
+    },
+    "いまの版がいちばん新しい版です（または GitHub につながりませんでした）": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You're up to date (or GitHub couldn't be reached)."
+          }
+        }
+      }
+    },
+    "HiDPI をかけ直す": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reapply HiDPI"
           }
         }
       }

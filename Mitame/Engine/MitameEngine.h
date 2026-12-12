@@ -43,6 +43,14 @@ BOOL MitameIsMirroring(void);
 /// name（NSString、ミラー中のモニターは macOS の画面一覧に出てこないので無いことがある）
 NSArray<NSDictionary<NSString *, id> *> *MitameListDisplays(void);
 
+/// 内蔵ディスプレイで macOS が用意している HiDPI の大きさ（システム設定に並ぶもの）。見た目の幅の小さい順。
+/// below が 0 でなければ、見た目の幅がそれ未満のものだけ（Mitame の大きさと重ならないように）。
+/// 各要素のキー：width・height・default（macOS のデフォルト）・current（いまその大きさ。Mitame で HiDPI 中は無し）
+NSArray<NSDictionary<NSString *, NSNumber *> *> *MitameListBuiltinModes(unsigned int below);
+
+/// 内蔵ディスプレイを macOS の大きさにする（システム設定で選ぶのと同じ。Mitame で HiDPI にしている間は NO）。
+BOOL MitameSetBuiltinMode(unsigned int width, unsigned int height);
+
 /// 状態が変わったとき（ウォッチドッグの作り直しなど）にメインキューで呼ばれる。
 void MitameSetChangeHandler(void (^_Nullable handler)(void));
 

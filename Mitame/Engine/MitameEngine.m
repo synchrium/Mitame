@@ -1015,6 +1015,96 @@ NSArray<NSDictionary<NSString *, id> *> *MitameListDisplays(void) {
     return list;
 }
 
+// MARK: - macOS の大きさ（v0.4）
+
+static CGDirectDisplayID builtinDisplay(void) {
+    CGDirectDisplayID ids[16];
+    uint32_t n = 0;
+    if (CGGetOnlineDisplayList(16, ids, &n) != kCGErrorSuccess) return kCGNullDirectDisplay;
+    for (uint32_t i = 0; i < n; i++)
+        if (CGDisplayIsBuiltin(ids[i])) return ids[i];
+    return kCGNullDirectDisplay;
+}
+
+// 内蔵ディスプレイの、システム設定に並ぶような HiDPI のモード（見た目の幅が 1000〜below 未満）
+static NSArray *builtinModes(CGDirectDisplayID d, unsigned int below) {
+    NSMutableArray *list = [NSMutableArray array];
+    CFStringRef k = kCGDisplayShowDuplicateLowResolutionModes;
+    CFBooleanRef v = kCFBooleanTrue;
+    CFDictionaryRef opts = CFDictionaryCreate(
+        NULL, (const void **)&k, (const void **)&v, 1,
+        &kCFTypeDictionaryKeyCallBacks, &kCFTypeDictionaryValueCallBacks);
+    CFArrayRef modes = CGDisplayCopyAllDisplayModes(d, opts);
+    CFRelease(opts);
+    if (!modes) return list;
+    for (CFIndex i = 0; i < CFArrayGetCount(modes); i++) {
+        CGDisplayModeRef m = (CGDisplayModeRef)CFArrayGetValueAtIndex(modes, i);
+        size_t w = CGDisplayModeGetWidth(m);
+        if (CGDisplayModeGetPixelWidth(m) != w * 2) continue; // HiDPI だけ
+        if (!CGDisplayModeIsUsableForDesktopGUI(m)) continue;
+        if (w < 1000 || (below && w >= below)) continue;
+        BOOL dup = NO; // 同じ大きさでリフレッシュレート違いは 1 つに
+        for (id x in list)
+            if (CGDisplayModeGetWidth((__bridge CGDisplayModeRef)x) == w &&
+                CGDisplayModeGetHeight((__bridge CGDisplayModeRef)x) == CGDisplayModeGetHeight(m)) dup = YES;
+        if (!dup) [list addObject:(__bridge id)m];
+    }
+    CFRelease(modes);
+    [list sortUsingComparator:^NSComparisonResult(id a, id b) {
+        size_t wa = CGDisplayModeGetWidth((__bridge CGDisplayModeRef)a);
+        size_t wb = CGDisplayModeGetWidth((__bridge CGDisplayModeRef)b);
+        return wa < wb ? NSOrderedAscending : wa > wb ? NSOrderedDescending : NSOrderedSame;
+    }];
+    return list;
+}
+
+NSArray<NSDictionary<NSString *, NSNumber *> *> *MitameListBuiltinModes(unsigned int below) {
+    NSMutableArray *list = [NSMutableArray array];
+    CGDirectDisplayID d = builtinDisplay();
+    if (!d) return list;
+    // 内蔵が仮想ディスプレイへミラーされている（Mitame で HiDPI にしている）ときは、今の大きさは無し
+    BOOL mirrored = CGDisplayMirrorsDisplay(d) != kCGNullDirectDisplay;
+    CGDisplayModeRef cur = CGDisplayCopyDisplayMode(d);
+    for (id x in builtinModes(d, below)) {
+        CGDisplayModeRef m = (__bridge CGDisplayModeRef)x;
+        BOOL isCurrent = !mirrored && cur &&
+            CGDisplayModeGetWidth(cur) == CGDisplayModeGetWidth(m) &&
+            CGDisplayModeGetHeight(cur) == CGDisplayModeGetHeight(m) &&
+            CGDisplayModeGetPixelWidth(cur) == CGDisplayModeGetPixelWidth(m);
+        [list addObject:@{
+            @"width": @((unsigned int)CGDisplayModeGetWidth(m)),
+            @"height": @((unsigned int)CGDisplayModeGetHeight(m)),
+            @"default": @((BOOL)((CGDisplayModeGetIOFlags(m) & kDisplayModeDefaultFlag) != 0)),
+            @"current": @(isCurrent),
+        }];
+    }
+    if (cur) CFRelease(cur);
+    return list;
+}
+
+BOOL MitameSetBuiltinMode(unsigned int width, unsigned int height) {
+    CGDirectDisplayID d = builtinDisplay();
+    if (!d) return NO;
+    if (CGDisplayMirrorsDisplay(d) != kCGNullDirectDisplay) {
+        NSLog(@"builtin mode: still mirrored");
+        return NO;
+    }
+    for (id x in builtinModes(d, 0)) {
+        CGDisplayModeRef m = (__bridge CGDisplayModeRef)x;
+        if (CGDisplayModeGetWidth(m) != width || CGDisplayModeGetHeight(m) != height) continue;
+        CGDisplayConfigRef cfg;
+        if (CGBeginDisplayConfiguration(&cfg) != kCGErrorSuccess) return NO;
+        CGConfigureDisplayWithDisplayMode(cfg, d, m, NULL);
+        // システム設定で選んだのと同じように、次のログインでも続くようにする
+        CGError err = CGCompleteDisplayConfiguration(cfg, kCGConfigurePermanently);
+        NSLog(@"builtin mode %ux%u: err=%d", width, height, err);
+        notifyChange();
+        return err == kCGErrorSuccess;
+    }
+    NSLog(@"builtin mode %ux%u: not found", width, height);
+    return NO;
+}
+
 void MitameSetChangeHandler(void (^handler)(void)) {
     gChangeHandler = [handler copy];
 }
