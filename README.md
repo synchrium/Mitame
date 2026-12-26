@@ -14,7 +14,7 @@ It can also give your MacBook's built-in display more room than the macOS settin
 *Mitame* (見た目) is Japanese for "how things look". It is a sister app of [Nakami](https://github.com/synchrium/Nakami) ("contents").
 
 > [!NOTE]
-> **Mitame is in beta.** It has only been tested on one setup so far (see [Tested setups](#tested-setups)).
+> Mitame has only been tested on one Mac so far (see [Tested setups](#tested-setups)).
 > If you try it on another Mac or monitor, please tell us how it went in [Issues](https://github.com/synchrium/Mitame/issues) — it helps a lot.
 
 ## Features
@@ -64,8 +64,8 @@ Mitame adds a menu bar app around it.
 
 | Mac | macOS | Monitor | Result |
 | --- | --- | --- | --- |
-| MacBook Air (M1) | 27.2 | 24" Full HD (1920 × 1080, 16:9), USB-C to HDMI | Works, including sleep, restart, unplugging, and lid closed |
-| MacBook Air (M1) | 27.2 | Built-in display (13.3", 2560 × 1600) | Works (1800 × 1125 to 2560 × 1600, and switching with the external monitor) |
+| MacBook Air (M1) | 27.2, 27.3.1 | 24" Full HD (1920 × 1080, 16:9), USB-C to HDMI | Works, including sleep, restart, unplugging, and lid closed |
+| MacBook Air (M1) | 27.2, 27.3.1 | Built-in display (13.3", 2560 × 1600) | Works (1800 × 1125 to 2560 × 1600, and switching with the external monitor) |
 
 Not tested yet: macOS 14–26, Intel Macs, built-in displays of 14-inch and larger MacBooks, QHD / 16:10 / ultrawide monitors, two or more monitors, DisplayLink adapters.
 If you try one of these, please [let us know](https://github.com/synchrium/Mitame/issues).
@@ -79,33 +79,16 @@ If you try one of these, please [let us know](https://github.com/synchrium/Mitam
 
 ### Opening Mitame for the first time
 
-Mitame is free and is not notarized by Apple (that requires a paid Apple Developer membership),
-so macOS asks you to confirm before opening it the first time.
+Since v1.0, Mitame is **notarized** by Apple (automatically checked for malicious software).
+The first time you open it, macOS may ask you to confirm an app downloaded from the internet. Click **Open**.
+You no longer need to allow it in System Settings, as you did up to v0.4.
 
-1. Double-click Mitame in the Applications folder. You will see **"Mitame" Not Opened**. Click **Done**.
-   (Do not click "Move to Trash".)
-2. Open **System Settings → Privacy & Security** and scroll down to the **Security** section.
-3. Next to **"Mitame" was blocked to protect your Mac**, click **Open Anyway**.
-4. Click **Open Anyway** again, and enter your password (or use Touch ID).
-
-After this, Mitame opens normally. It appears in the menu bar (not in the Dock).
-
-<details>
-<summary>Using Terminal instead</summary>
-
-If you are comfortable with Terminal, this command does the same thing as the steps above:
-
-```sh
-xattr -dr com.apple.quarantine /Applications/Mitame.app
-```
-
-</details>
+Mitame appears in the menu bar (not in the Dock).
 
 ### Updating to a new version
 
 Quit Mitame, and replace `Mitame.app` in the Applications folder with the new one.
-**macOS treats each new version as a new app, so you need to do the steps in
-[Opening Mitame for the first time](#opening-mitame-for-the-first-time) again.**
+Your settings are kept.
 
 ## How to use
 
@@ -129,11 +112,12 @@ While your chosen display is away (the monitor is unplugged or the lid is closed
 - **Quit Mitame** (menu bar icon → **Quit Mitame**). Your monitor goes back to its normal resolution.
 - If the menu bar icon is not visible, open **Activity Monitor**, select **Mitame**, and click the ✕ button to quit it.
   The virtual display goes away together with Mitame.
+- In rare cases, a ghost of the mouse pointer stays on the screen (the cause is still under investigation). Choose **Reapply HiDPI** in the menu to clear it.
 - You can always check or change your monitor in **System Settings → Displays**.
 
 ## Feedback
 
-Mitame is in beta, and your feedback shapes version 1.0. Please open an [issue](https://github.com/synchrium/Mitame/issues) for:
+Please open an [issue](https://github.com/synchrium/Mitame/issues) for:
 
 - Whether it worked on your Mac and monitor (please include the Mac model, macOS version, and monitor resolution)
 - Bugs and anything that felt confusing
@@ -147,7 +131,7 @@ You need Xcode 27 or later.
 2. In **Signing & Capabilities**, choose your own team for the Mitame target.
 3. Press ⌘R.
 
-To make the same build as the releases (ad-hoc signed, Universal, with no personal information in the app), run:
+To make a build for distribution (ad hoc signed, Universal), run the script below. Releases add `--notarize`, which signs with a Developer ID and has Apple notarize the app.
 
 ```sh
 Scripts/build-dist.sh
