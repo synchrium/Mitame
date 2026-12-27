@@ -72,10 +72,10 @@ If you try one of these, please [let us know](https://github.com/synchrium/Mitam
 
 ## Install
 
-1. Download `Mitame-x.y.zip` from the [Releases page](https://github.com/synchrium/Mitame/releases) (the newest one is at the top).
-2. Double-click the zip file to extract `Mitame.app`.
-3. **Drag `Mitame.app` to the Applications folder in the Finder.**
-   (Please move it with the Finder. If you open it without moving it, macOS runs it from a temporary location.)
+1. Download `Mitame-x.y.dmg` from the [Releases page](https://github.com/synchrium/Mitame/releases) (the newest one is at the top).
+2. Double-click the dmg file to open it.
+3. **Drag `Mitame` onto the `Applications` folder on the right.**
+4. Click ⏏ next to "Mitame" in the Finder sidebar to eject it. You can then delete the dmg file.
 
 ### Opening Mitame for the first time
 
@@ -87,7 +87,7 @@ Mitame appears in the menu bar (not in the Dock).
 
 ### Updating to a new version
 
-Quit Mitame, and replace `Mitame.app` in the Applications folder with the new one.
+Quit Mitame, open the new dmg file, drag Mitame onto `Applications`, and click **Replace**.
 Your settings are kept.
 
 ## How to use
@@ -131,7 +131,7 @@ You need Xcode 27 or later.
 2. In **Signing & Capabilities**, choose your own team for the Mitame target.
 3. Press ⌘R.
 
-To make a build for distribution (ad hoc signed, Universal), run the script below. Releases add `--notarize`, which signs with a Developer ID and has Apple notarize the app.
+To make a build for distribution (ad hoc signed, Universal), run the script below. Releases add `--notarize`, which signs with a Developer ID and has Apple notarize the app, and are then packaged with `Scripts/build-dmg.sh --notarize`.
 
 ```sh
 Scripts/build-dist.sh
